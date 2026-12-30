@@ -20,7 +20,6 @@ public class SimpleBuggyController : MonoBehaviour
     public bool[] motorized = new bool[] { true, true, false, false };
 
     public float motorTorque = 2000f;
-    public float brakeTorque = 2000f;
     public float maxSpeed = 20f;
     public float steeringRange = 30f;
     public float steeringRangeAtMaxSpeed = 10f;
@@ -28,12 +27,24 @@ public class SimpleBuggyController : MonoBehaviour
     [Tooltip("Vertical offset added to the Rigidbody centre of mass")]
     public float centreOfGravityOffset = -1f;
 
+    [Tooltip("Wheel damping rate applied to all wheels")]
+    [Min(0f)]
+    public float wheelDampingRate = 1f;
+
     Rigidbody rigidBody;
 
     void Start()
     {
         rigidBody = GetComponent<Rigidbody>();
         rigidBody.centerOfMass += Vector3.up * centreOfGravityOffset;
+
+        if (wheels == null) return;
+
+        foreach (WheelCollider wheel in wheels)
+        {
+            if (wheel != null)
+                wheel.wheelDampingRate = wheelDampingRate;
+        }
     }
 
     void Update()
@@ -45,7 +56,6 @@ public class SimpleBuggyController : MonoBehaviour
         float speedFactor = Mathf.InverseLerp(0f, maxSpeed, forwardSpeed);
         float currentMotorTorque = Mathf.Lerp(motorTorque, 0f, speedFactor);
         float currentSteerRange = Mathf.Lerp(steeringRange, steeringRangeAtMaxSpeed, speedFactor);
-        bool isAccelerating = Mathf.Sign(vInput) == Mathf.Sign(forwardSpeed);
 
         for (int i = 0; i < wheels.Length; i++)
         {
@@ -55,22 +65,13 @@ public class SimpleBuggyController : MonoBehaviour
             if (steerable[i])
                 wheel.steerAngle = hInput * currentSteerRange;
 
-            // Brake only when input opposes travel; non-driven wheels must roll freely when accelerating.
-            if (isAccelerating)
-            {
-                wheel.motorTorque = motorized[i] ? vInput * currentMotorTorque : 0f;
-                wheel.brakeTorque = 0f;
-            }
-            else
-            {
-                wheel.motorTorque = 0f;
-                wheel.brakeTorque = Mathf.Abs(vInput) * brakeTorque;
-            }
+
+            wheel.motorTorque = motorized[i] ? vInput * currentMotorTorque : 0f;
 
             Transform visual = wheelVisuals[i];
             if (visual != null)
             {
-                
+
                 wheel.GetWorldPose(out Vector3 position, out Quaternion rotation);
                 visual.SetPositionAndRotation(position, rotation);
             }
